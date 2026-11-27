@@ -105,18 +105,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
         try {
             $pdo->beginTransaction();
 
-            // 1. Cek apakah kendaraan masih aktif parkir (Locking)
+            // 1. Cek apakah kendaraan masih aktif parkir
             $cekAktif = $pdo->prepare("SELECT t.id_parkir FROM " . T_TRANSAKSI . " t 
                 JOIN " . T_KENDARAAN . " k ON t.id_kendaraan = k.id_kendaraan 
-                WHERE k.plat_nomor = ? AND t.status_kendaraan = 'parkir' FOR UPDATE");
+                WHERE k.plat_nomor = ? AND t.status_kendaraan = 'parkir'");
             $cekAktif->execute([$plat_nomor]);
 
             if ($cekAktif->fetch()) {
                 throw new Exception("Kendaraan plat [$plat_nomor] saat ini masih tercatat berada di dalam area parkir!");
             }
 
-            // 2. Cek kapasitas area tujuan (Pilih area dengan sisa slot terbanyak, Lock baris data)
-            $stmtArea = $pdo->query("SELECT * FROM " . T_AREA . " WHERE terisi < kapasitas ORDER BY (kapasitas - terisi) DESC LIMIT 1 FOR UPDATE");
+            // 2. Cek kapasitas area tujuan
+            $stmtArea = $pdo->query("SELECT * FROM " . T_AREA . " WHERE terisi < kapasitas ORDER BY (kapasitas - terisi) DESC LIMIT 1");
             $areaTersedia = $stmtArea->fetch();
 
             if (!$areaTersedia) {
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
 
             // 3. Catat / Update Master Kendaraan
             $id_user_gate = $_SESSION['user_id'] ?? 1;
-            $stmtK = $pdo->prepare("SELECT id_kendaraan FROM " . T_KENDARAAN . " WHERE plat_nomor = ? LIMIT 1 FOR UPDATE");
+            $stmtK = $pdo->prepare("SELECT id_kendaraan FROM " . T_KENDARAAN . " WHERE plat_nomor = ? LIMIT 1");
             $stmtK->execute([$plat_nomor]);
             $kendaraan = $stmtK->fetch();
 
@@ -239,7 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_bayar_keluar']
             // Lock transaksi untuk mencegah double payment
             $stmtCek = $pdo->prepare("SELECT t.*, tf.tarif_per_jam, tf.tarif_maksimal_24jam FROM " . T_TRANSAKSI . " t 
                 JOIN " . T_TARIF . " tf ON t.id_tarif = tf.id_tarif 
-                WHERE t.id_parkir = ? FOR UPDATE");
+                WHERE t.id_parkir = ?");
             $stmtCek->execute([$id_parkir]);
             $trx = $stmtCek->fetch();
 
