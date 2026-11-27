@@ -45,9 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_masuk'])) {
                     $pdo->prepare("UPDATE " . T_KENDARAAN . " SET jenis_kendaraan = ?, warna = COALESCE(NULLIF(?, ''), warna), pemilik = COALESCE(NULLIF(?, ''), pemilik) WHERE id_kendaraan = ?")
                         ->execute([$jenis_kendaraan, $warna, $pemilik, $id_kendaraan]);
                 } else {
-                    $stmtInsK = $pdo->prepare("INSERT INTO " . T_KENDARAAN . " (plat_nomor, jenis_kendaraan, warna, pemilik, id_user) VALUES (?, ?, ?, ?, ?)");
+                    $stmtInsK = $pdo->prepare("INSERT INTO " . T_KENDARAAN . " (plat_nomor, jenis_kendaraan, warna, pemilik, id_user) VALUES (?, ?, ?, ?, ?) RETURNING id_kendaraan");
                     $stmtInsK->execute([$plat_nomor, $jenis_kendaraan, $warna, $pemilik, $_SESSION['user_id']]);
-                    $id_kendaraan = $pdo->lastInsertId();
+                    $id_kendaraan = $stmtInsK->fetchColumn();
                 }
 
                 $stmtT = $pdo->prepare("SELECT id_tarif FROM " . T_TARIF . " WHERE jenis_kendaraan = ? LIMIT 1");
@@ -59,9 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_masuk'])) {
 
                 $waktu_masuk_wib = date('Y-m-d H:i:s');
                 $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_total, status, id_user, id_area) 
-                    VALUES (?, ?, ?, ?, 0, 0, 'masuk', ?, ?)");
+                    VALUES (?, ?, ?, ?, 0, 0, 'masuk', ?, ?) RETURNING id_parkir");
                 $stmtTrx->execute([$kode_karcis, $id_kendaraan, $waktu_masuk_wib, $id_tarif, $_SESSION['user_id'], $id_area]);
-                $strukBaruId = $pdo->lastInsertId();
+                $strukBaruId = $stmtTrx->fetchColumn();
 
                 $pdo->prepare("UPDATE " . T_AREA . " SET terisi = terisi + 1 WHERE id_area = ?")->execute([$id_area]);
 

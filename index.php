@@ -134,9 +134,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
                 $id_kendaraan = $kendaraan['id_kendaraan'];
                 $pdo->prepare("UPDATE " . T_KENDARAAN . " SET jenis_kendaraan = ? WHERE id_kendaraan = ?")->execute([$jenis_kendaraan, $id_kendaraan]);
             } else {
-                $stmtInsK = $pdo->prepare("INSERT INTO " . T_KENDARAAN . " (plat_nomor, jenis_kendaraan, id_user) VALUES (?, ?, ?)");
+                $stmtInsK = $pdo->prepare("INSERT INTO " . T_KENDARAAN . " (plat_nomor, jenis_kendaraan, id_user) VALUES (?, ?, ?) RETURNING id_kendaraan");
                 $stmtInsK->execute([$plat_nomor, $jenis_kendaraan, $id_user_gate]);
-                $id_kendaraan = $pdo->lastInsertId();
+                $id_kendaraan = $stmtInsK->fetchColumn();
             }
 
             // 4. Ambil Regulasi Tarif & Batas 24 Jam
@@ -152,9 +152,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
             // 6. Insert Transaksi Baru (Pemisahan Status)
             $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " 
                 (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_parkir, denda_tiket, biaya_total, status_kendaraan, status_pembayaran, status, id_user, id_area) 
-                VALUES (?, ?, ?, ?, 0, 0, 0, 0, 'parkir', 'belum_bayar', 'masuk', ?, ?)");
+                VALUES (?, ?, ?, ?, 0, 0, 0, 0, 'parkir', 'belum_bayar', 'masuk', ?, ?) RETURNING id_parkir");
             $stmtTrx->execute([$kode_karcis, $id_kendaraan, $waktu_masuk_wib, $id_tarif, $id_user_gate, $id_area]);
-            $strukBaruId = $pdo->lastInsertId();
+            $strukBaruId = $stmtTrx->fetchColumn();
 
             // 7. Update Kuota Slot Area
             $pdo->prepare("UPDATE " . T_AREA . " SET terisi = terisi + 1 WHERE id_area = ?")->execute([$id_area]);
