@@ -11,15 +11,19 @@ $strukBaruId = null;
 
 // Handle Transaksi Masuk Manual dari Kasir
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_masuk'])) {
-    $plat_nomor = strtoupper(trim($_POST['plat_nomor'] ?? ''));
+    $raw_plat = strtoupper(trim($_POST['plat_nomor'] ?? ''));
     $jenis_kendaraan = $_POST['jenis_kendaraan'] ?? 'motor';
     $id_area = intval($_POST['id_area'] ?? 0);
     $warna = trim($_POST['warna'] ?? '');
     $pemilik = trim($_POST['pemilik'] ?? '');
 
-    if (empty($plat_nomor) || empty($id_area)) {
-        $err = 'Nomor plat polisi dan area parkir wajib diisi!';
+    $valPlat = validasiPlatNomor($raw_plat);
+    if (!$valPlat['valid']) {
+        $err = $valPlat['pesan'];
+    } elseif (empty($id_area)) {
+        $err = 'Area parkir wajib dipilih!';
     } else {
+        $plat_nomor = $valPlat['plat'];
         $area = $pdo->prepare("SELECT * FROM " . T_AREA . " WHERE id_area = ?");
         $area->execute([$id_area]);
         $areaData = $area->fetch();
@@ -58,8 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_masuk'])) {
                 $kode_karcis = 'PRK-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
 
                 $waktu_masuk_wib = date('Y-m-d H:i:s');
-                $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_total, status, id_user, id_area) 
-                    VALUES (?, ?, ?, ?, 0, 0, 'masuk', ?, ?) RETURNING id_parkir");
+                $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_parkir, denda_tiket, biaya_total, status_kendaraan, status_pembayaran, status, id_user, id_area) 
+                    VALUES (?, ?, ?, ?, 0, 0, 0, 0, 'parkir', 'belum_bayar', 'masuk', ?, ?) RETURNING id_parkir");
                 $stmtTrx->execute([$kode_karcis, $id_kendaraan, $waktu_masuk_wib, $id_tarif, $_SESSION['user_id'], $id_area]);
                 $strukBaruId = $stmtTrx->fetchColumn();
 

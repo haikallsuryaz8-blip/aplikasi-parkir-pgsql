@@ -11,14 +11,19 @@ $tglSelesai = $_GET['tgl_selesai'] ?? date('Y-m-d');
 $filterArea = $_GET['id_area'] ?? '';
 $filterJenis = $_GET['jenis_kendaraan'] ?? '';
 
-// Build Query Dinamis
-$sql = "SELECT t.*, k.plat_nomor, k.jenis_kendaraan, k.warna, k.pemilik, a.nama_area, tf.tarif_per_jam, u.nama_lengkap as kasir 
+// Build Query Dinamis (Support PostgreSQL & MySQL)
+$isPgsql = (defined('DB_DRIVER') && DB_DRIVER === 'pgsql');
+$dateCast = $isPgsql ? "CAST(t.waktu_keluar AS DATE)" : "DATE(t.waktu_keluar)";
+
+$sql = "SELECT t.*, k.plat_nomor, k.jenis_kendaraan, k.warna, k.pemilik, a.nama_area, tf.tarif_per_jam, 
+    COALESCE(uk.nama_lengkap, u.nama_lengkap, 'Kasir Gate Out') as kasir 
     FROM " . T_TRANSAKSI . " t 
     JOIN " . T_KENDARAAN . " k ON t.id_kendaraan = k.id_kendaraan 
     JOIN " . T_TARIF . " tf ON t.id_tarif = tf.id_tarif 
     JOIN " . T_AREA . " a ON t.id_area = a.id_area 
     LEFT JOIN " . T_USER . " u ON t.id_user = u.id_user 
-    WHERE t.status = 'keluar' AND DATE(t.waktu_keluar) BETWEEN ? AND ?";
+    LEFT JOIN " . T_USER . " uk ON t.id_user_keluar = uk.id_user 
+    WHERE (t.status = 'keluar' OR t.status_kendaraan = 'keluar') AND {$dateCast} BETWEEN ? AND ?";
 $params = [$tglMulai, $tglSelesai];
 
 if (!empty($filterArea)) {

@@ -9,20 +9,25 @@ $karcisBaru = null;
 
 // Handle Tiket Mandiri
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])) {
-    $plat_nomor = strtoupper(trim($_POST['plat_nomor'] ?? ''));
+    $raw_plat = strtoupper(trim($_POST['plat_nomor'] ?? ''));
     $jenis_kendaraan = $_POST['jenis_kendaraan'] ?? 'motor';
 
-    // Cari area parkir yang masih tersedia secara otomatis
-    $stmtArea = $pdo->prepare("SELECT * FROM " . T_AREA . " WHERE terisi < kapasitas ORDER BY (kapasitas - terisi) DESC LIMIT 1");
-    $stmtArea->execute();
-    $areaTersedia = $stmtArea->fetch();
-
-    if (empty($plat_nomor)) {
-        $err = "Harap masukkan nomor plat polisi kendaraan Anda!";
-    } elseif (!$areaTersedia) {
-        $err = "Maaf, seluruh area parkir saat ini sedang PENUH!";
+    // Validasi Plat Nomor Standar Indonesia
+    $valPlat = validasiPlatNomor($raw_plat);
+    if (!$valPlat['valid']) {
+        $err = $valPlat['pesan'];
     } else {
-        $id_area = $areaTersedia['id_area'];
+        $plat_nomor = $valPlat['plat'];
+
+        // Cari area parkir yang masih tersedia secara otomatis
+        $stmtArea = $pdo->prepare("SELECT * FROM " . T_AREA . " WHERE terisi < kapasitas ORDER BY (kapasitas - terisi) DESC LIMIT 1");
+        $stmtArea->execute();
+        $areaTersedia = $stmtArea->fetch();
+
+        if (!$areaTersedia) {
+            $err = "Maaf, seluruh area parkir saat ini sedang PENUH!";
+        } else {
+            $id_area = $areaTersedia['id_area'];
 
         // Cek apakah kendaraan masih tercatat di dalam
         $cekAktif = $pdo->prepare("SELECT t.id_parkir FROM " . T_TRANSAKSI . " t 
@@ -60,8 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
             $kode_karcis = 'PRK-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
 
             // Simpan Transaksi Masuk
-            $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_total, status, id_user, id_area) 
-                VALUES (?, ?, NOW(), ?, 0, 0, 'masuk', ?, ?) RETURNING id_parkir");
+            $stmtTrx = $pdo->prepare("INSERT INTO " . T_TRANSAKSI . " (kode_karcis, id_kendaraan, waktu_masuk, id_tarif, durasi_jam, biaya_parkir, denda_tiket, biaya_total, status_kendaraan, status_pembayaran, status, id_user, id_area) 
+                VALUES (?, ?, NOW(), ?, 0, 0, 0, 0, 'parkir', 'belum_bayar', 'masuk', ?, ?) RETURNING id_parkir");
             $stmtTrx->execute([$kode_karcis, $id_kendaraan, $id_tarif, $id_user_gate, $id_area]);
             $strukBaruId = $stmtTrx->fetchColumn();
 
@@ -114,11 +119,8 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
             </div>
         </div>
         <div class="flex items-center gap-2">
-            <a href="<?= BASE_URL ?>/petugas/transaksi.php" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 flex items-center gap-1.5 transition">
-                <i class="fa-solid fa-cash-register"></i> Kasir / Gate Out
-            </a>
-            <a href="<?= BASE_URL ?>/" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-blue-600/30 transition">
-                <i class="fa-solid fa-lock"></i> Login
+            <a href="<?= BASE_URL ?>/auth/login" class="px-3.5 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold border border-white/10 flex items-center gap-1.5 transition shadow-sm">
+                <i class="fa-solid fa-user-shield text-blue-400"></i> Portal Petugas
             </a>
         </div>
     </header>

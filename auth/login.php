@@ -1,5 +1,18 @@
-header("Location: " . BASE_URL . "/");
-exit;
+<?php
+// C:\laragon\www\aplikasi-parkir\auth\login.php
+require_once __DIR__ . '/../config.php';
+
+// Jika sudah login, redirect langsung ke dashboard masing-masing (Clean URL)
+if (!empty($_SESSION['role'])) {
+    if ($_SESSION['role'] === 'admin') {
+        header("Location: " . BASE_URL . "/admin");
+    } elseif ($_SESSION['role'] === 'petugas') {
+        header("Location: " . BASE_URL . "/petugas");
+    } elseif ($_SESSION['role'] === 'owner') {
+        header("Location: " . BASE_URL . "/owner");
+    }
+    exit;
+}
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -25,13 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Catat log
                 catatLog($pdo, $user['id_user'], "User {$user['username']} ({$user['role']}) berhasil login");
 
-                // Redirect sesuai role
+                // Redirect sesuai role (Clean URL tanpa /index.php)
                 if ($user['role'] === 'admin') {
-                    header("Location: " . BASE_URL . "/admin/index.php");
+                    header("Location: " . BASE_URL . "/admin");
                 } elseif ($user['role'] === 'petugas') {
-                    header("Location: " . BASE_URL . "/petugas/index.php");
+                    header("Location: " . BASE_URL . "/petugas");
                 } elseif ($user['role'] === 'owner') {
-                    header("Location: " . BASE_URL . "/owner/index.php");
+                    header("Location: " . BASE_URL . "/owner");
                 }
                 exit;
             }
@@ -80,14 +93,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="" class="space-y-4">
+            <form id="formLogin" method="POST" action="" class="space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                             <i class="fa-solid fa-user text-sm"></i>
                         </span>
-                        <input type="text" name="username" required autofocus placeholder="Masukkan username"
+                        <input type="text" id="inputUsername" name="username" required autofocus placeholder="Masukkan username"
                             value="<?= htmlspecialchars($_POST['username'] ?? '') ?>"
                             class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
                     </div>
@@ -99,40 +112,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                             <i class="fa-solid fa-lock text-sm"></i>
                         </span>
-                        <input type="password" name="password" required placeholder="Masukkan password"
+                        <input type="password" id="inputPassword" name="password" required placeholder="Masukkan password"
                             class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
                     </div>
                 </div>
 
-                <button type="submit"
+                <button type="submit" id="btnSubmit"
                     class="w-full mt-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 px-4 rounded-xl shadow-md transition duration-150 flex items-center justify-center gap-2">
                     <i class="fa-solid fa-right-to-bracket"></i>
                     <span>Masuk Aplikasi</span>
                 </button>
             </form>
 
-            <!-- Info Akun Uji Coba -->
+            <!-- Info Akun Uji Coba: Klik Langsung Auto-Login -->
             <div class="mt-6 pt-5 border-t border-slate-200">
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Akun Pengujian:</p>
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pilih Akun (1-Klik Masuk):</p>
+                    <span class="text-[10px] text-blue-600 font-medium">Klik untuk login</span>
+                </div>
                 <div class="grid grid-cols-3 gap-2 text-[11px]">
-                    <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg text-center">
-                        <span class="font-bold text-blue-700 block">Admin</span>
-                        <span class="text-slate-600">admin</span>
-                        <span class="text-slate-400 block">admin123</span>
-                    </div>
-                    <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg text-center">
-                        <span class="font-bold text-emerald-700 block">Petugas</span>
-                        <span class="text-slate-600">petugas</span>
-                        <span class="text-slate-400 block">petugas123</span>
-                    </div>
-                    <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg text-center">
-                        <span class="font-bold text-purple-700 block">Owner</span>
-                        <span class="text-slate-600">owner</span>
-                        <span class="text-slate-400 block">owner123</span>
-                    </div>
+                    <button type="button" onclick="autoLogin('admin', 'admin123')"
+                        class="p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-xl text-center cursor-pointer transition shadow-sm active:scale-95 group">
+                        <span class="font-bold text-blue-700 block group-hover:underline">Admin</span>
+                        <span class="text-slate-600 block font-mono text-[10px]">admin</span>
+                        <span class="text-slate-400 block font-mono text-[9px]">admin123</span>
+                    </button>
+                    <button type="button" onclick="autoLogin('petugas', 'petugas123')"
+                        class="p-2.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-xl text-center cursor-pointer transition shadow-sm active:scale-95 group">
+                        <span class="font-bold text-emerald-700 block group-hover:underline">Petugas</span>
+                        <span class="text-slate-600 block font-mono text-[10px]">petugas</span>
+                        <span class="text-slate-400 block font-mono text-[9px]">petugas123</span>
+                    </button>
+                    <button type="button" onclick="autoLogin('owner', 'owner123')"
+                        class="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-400 rounded-xl text-center cursor-pointer transition shadow-sm active:scale-95 group">
+                        <span class="font-bold text-purple-700 block group-hover:underline">Owner</span>
+                        <span class="text-slate-600 block font-mono text-[10px]">owner</span>
+                        <span class="text-slate-400 block font-mono text-[9px]">owner123</span>
+                    </button>
                 </div>
             </div>
         </div>
+
+        <script>
+            function autoLogin(u, p) {
+                document.getElementById('inputUsername').value = u;
+                document.getElementById('inputPassword').value = p;
+                const btn = document.getElementById('btnSubmit');
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Memproses Masuk...</span>';
+                btn.classList.add('opacity-80', 'cursor-not-allowed');
+                document.getElementById('formLogin').submit();
+            }
+        </script>
 
         <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 text-center">
             <span class="text-[11px] text-slate-500">© 2026 <?= APP_NAME ?> • <?= SCHOOL_NAME ?></span>

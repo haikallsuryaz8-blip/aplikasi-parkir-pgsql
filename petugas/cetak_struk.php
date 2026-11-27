@@ -28,8 +28,13 @@ $isKeluar = ($data['status_kendaraan'] === 'keluar' || $data['status'] === 'kelu
 <head>
     <meta charset="UTF-8">
     <title><?= $isKeluar ? 'Struk Pembayaran' : 'Karcis Parkir Masuk' ?> - <?= htmlspecialchars($data['kode_karcis']) ?></title>
-    <!-- QR Code Generator Lokal (Offline) -->
-    <script src="<?= BASE_URL ?>/assets/js/qrcode.min.js"></script>
+    <!-- QR Code Generator: CDN Terpercaya + Fallback Cdnjs + Fallback Image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        if (typeof QRCode === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>');
+        }
+    </script>
     <style>
         body {
             font-family: 'Courier New', Courier, monospace;
@@ -185,7 +190,13 @@ $isKeluar = ($data['status_kendaraan'] === 'keluar' || $data['status'] === 'kelu
                 <?php endif; ?>
                 <tr>
                     <td>Metode Bayar</td>
-                    <td>: <strong><?= htmlspecialchars($data['metode_pembayaran'] ?? 'TUNAI') ?></strong></td>
+                    <td>: <strong><?php 
+                        $metode = strtoupper($data['metode_pembayaran'] ?? 'TUNAI');
+                        if ($metode === 'KARTU_EMONEY') echo 'MANDIRI E-MONEY';
+                        elseif ($metode === 'FLAZZ') echo 'BCA FLAZZ';
+                        elseif ($metode === 'QRIS') echo 'QRIS NASIONAL';
+                        else echo htmlspecialchars($metode);
+                    ?></strong></td>
                 </tr>
                 <?php if ($data['metode_pembayaran'] === 'TUNAI' && $data['uang_diterima'] > 0): ?>
                     <tr>
@@ -215,19 +226,49 @@ $isKeluar = ($data['status_kendaraan'] === 'keluar' || $data['status'] === 'kelu
                 <span>Rp <?= number_format($data['biaya_total'], 0, ',', '.') ?></span>
             </div>
             <p class="sub" style="margin-top: 6px; font-weight: bold; color: #15803d;">*** LUNAS / TERBAYAR RESMI ***</p>
-        <?php else: ?>
-            <!-- Render QR Code Lokal Client-Side Tanpa API Luar -->
+        <?php else: 
+            $urlBayarMandiri = BASE_URL . '/bayar.php?tiket=' . urlencode($data['kode_karcis']);
+        ?>
+            <!-- Render QR Code Client-Side dengan Double Fallback -->
             <div style="margin: 10px auto; text-align: center;">
-                <div id="qrcodeStruk" style="display:inline-block; padding: 4px; background:#fff; border:1px solid #cbd5e1; border-radius:4px;"></div>
-                <div style="font-size: 9px; color: #475569; margin-top: 3px; font-weight: bold;">
-                    SCAN DI GATE KELUAR
+                <div id="qrcodeStruk" style="display:inline-block; padding: 4px; background:#fff; border:1px solid #cbd5e1; border-radius:4px; min-width: 120px; min-height: 120px;">
+                    <img id="qrFallbackImg" src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=0&data=<?= urlencode($urlBayarMandiri) ?>" 
+                         alt="QR Code" style="width: 120px; height: 120px; display: block;" 
+                         onerror="this.src='https://quickchart.io/qr?text=<?= urlencode($urlBayarMandiri) ?>&size=120';" />
+                </div>
+                <div style="font-size: 10px; color: #1e40af; margin-top: 4px; font-weight: bold;">
+                    📱 SCAN DENGAN KAMERA HP UNTUK BAYAR
+                </div>
+                <div style="font-size: 8px; color: #64748b; margin-top: 1px;">
+                    Atau scan barcode di kasir gerbang keluar
                 </div>
             </div>
             <script>
-                new QRCode(document.getElementById("qrcodeStruk"), {
-                    text: "<?= $data['kode_karcis'] ?>",
-                    width: 120,
-                    height: 120
+                document.addEventListener("DOMContentLoaded", function() {
+                    var payUrl = "<?= $urlBayarMandiri ?>";
+                    if (typeof QRCode !== 'undefined') {
+                        var container = document.getElementById("qrcodeStruk");
+                        container.innerHTML = ""; // Bersihkan fallback image
+                        new QRCode(container, {
+                            text: payUrl,
+                            width: 120,
+                            height: 120,
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    }
+
+                    // Auto-Polling: Cek jika pengunjung membayar lewat HP, halaman struk otomatis refresh jadi Struk Lunas!
+                    var checkTimer = setInterval(function() {
+                        fetch("<?= BASE_URL ?>/api/cek_status.php?id=<?= $data['id_parkir'] ?>")
+                            .then(function(res) { return res.json(); })
+                            .then(function(resData) {
+                                if (resData.success && resData.is_lunas) {
+                                    clearInterval(checkTimer);
+                                    window.location.reload();
+                                }
+                            })
+                            .catch(function(err) {});
+                    }, 2500);
                 });
             </script>
             <p class="sub" style="margin-top: 4px; font-weight: bold; color: #1d4ed8;">* SIMPAN TIKET INI JANGAN HILANG *</p>

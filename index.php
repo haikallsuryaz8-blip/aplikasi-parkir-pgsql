@@ -96,12 +96,15 @@ $activeFlow = 'ambil_tiket';
 // ==========================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])) {
     $activeFlow = 'ambil_tiket';
-    $plat_nomor = strtoupper(preg_replace('/[^A-Za-z0-9 ]/', '', trim($_POST['plat_nomor'] ?? '')));
+    $raw_plat = strtoupper(preg_replace('/[^A-Za-z0-9 ]/', '', trim($_POST['plat_nomor'] ?? '')));
     $jenis_kendaraan = $_POST['jenis_kendaraan'] ?? 'motor';
 
-    if (empty($plat_nomor)) {
-        $err = "Nomor polisi kendaraan wajib diisi!";
+    // Validasi Plat Nomor Standar Indonesia
+    $valPlat = validasiPlatNomor($raw_plat);
+    if (!$valPlat['valid']) {
+        $err = $valPlat['pesan'];
     } else {
+        $plat_nomor = $valPlat['plat'];
         try {
             $pdo->beginTransaction();
 
@@ -169,11 +172,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_ambil_tiket'])
             $stmtKarcis->execute([$strukBaruId]);
             $karcisBaru = $stmtKarcis->fetch();
 
-            catatLog($pdo, $id_user_gate, "Kios mengeluarkan tiket: {$kode_karcis} [{$plat_nomor}]");
             $pdo->commit();
+            catatLog($pdo, $id_user_gate, "Kios mengeluarkan tiket: {$kode_karcis} [{$plat_nomor}]");
             $msg = "Palang terbuka! Karcis parkir berhasil diterbitkan. Silakan masuk.";
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             $err = $e->getMessage();
         }
     }
@@ -188,13 +193,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_cari_keluar'])
     $isTiketHilang = isset($_POST['is_tiket_hilang']) && $_POST['is_tiket_hilang'] == '1';
 
     if (!empty($searchKey)) {
+        // Jika scan hasil URL (bayar.php?tiket=PRK-...), ambil kode karcisnya
+        if (strpos($searchKey, 'tiket=') !== false) {
+            $parsedUrl = parse_url($searchKey);
+            if (!empty($parsedUrl['query'])) {
+                parse_str($parsedUrl['query'], $queryParams);
+                if (!empty($queryParams['tiket'])) {
+                    $searchKey = $queryParams['tiket'];
+                }
+            }
+        }
+
+        // Normalisasi search key: uppercase dan versi tanpa spasi untuk pencarian fleksibel
+        $searchUpper = strtoupper($searchKey);
+        $searchClean = preg_replace('/\s+/', '', $searchUpper);
+
         $stmtCari = $pdo->prepare("SELECT t.*, k.plat_nomor, k.jenis_kendaraan, tf.tarif_per_jam, tf.tarif_maksimal_24jam, tf.denda_karcis_hilang, a.nama_area 
             FROM " . T_TRANSAKSI . " t 
             JOIN " . T_KENDARAAN . " k ON t.id_kendaraan = k.id_kendaraan 
             JOIN " . T_TARIF . " tf ON t.id_tarif = tf.id_tarif 
             JOIN " . T_AREA . " a ON t.id_area = a.id_area 
-            WHERE (t.kode_karcis = ? OR k.plat_nomor = ?) AND t.status_kendaraan = 'parkir' LIMIT 1");
-        $stmtCari->execute([$searchKey, $searchKey]);
+            WHERE (
+                UPPER(t.kode_karcis) = ? 
+                OR UPPER(k.plat_nomor) = ? 
+                OR REPLACE(UPPER(k.plat_nomor), ' ', '') = ?
+                OR REPLACE(UPPER(t.kode_karcis), ' ', '') = ?
+            ) AND (t.status_kendaraan = 'parkir' OR t.status = 'masuk') LIMIT 1");
+        $stmtCari->execute([$searchUpper, $searchUpper, $searchClean, $searchClean]);
         $detailKeluar = $stmtCari->fetch();
 
         if (!$detailKeluar) {
@@ -296,13 +321,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_bayar_keluar']
             // Kurangi kuota terisi area parkir
             $pdo->prepare("UPDATE " . T_AREA . " SET terisi = GREATEST(0, terisi - 1) WHERE id_area = ?")->execute([$trx['id_area']]);
 
-            catatLog($pdo, $id_operator, "Pelunasan parkir [{$metode_bayar}] ID #{$id_parkir} Total Rp " . number_format($biayaTotalFinal, 0));
             $pdo->commit();
+            catatLog($pdo, $id_operator, "Pelunasan parkir [{$metode_bayar}] ID #{$id_parkir} Total Rp " . number_format($biayaTotalFinal, 0));
 
             $msg = "Pembayaran via [{$metode_bayar}] Sukses Diverifikasi! Palang keluar terbuka otomatis.";
             $strukBaruId = $id_parkir;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             $err = $e->getMessage();
         }
     }
@@ -364,8 +391,13 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
             document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"><\/script>');
         }
     </script>
-    <!-- QR Code Generator Lokal (Offline) -->
-    <script src="<?= BASE_URL ?>/assets/js/qrcode.min.js"></script>
+    <!-- QR Code Generator: CDN Terpercaya + Fallback Image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        if (typeof QRCode === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>');
+        }
+    </script>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     </style>
@@ -456,7 +488,10 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                         <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Nomor Polisi (Plat Nomor) *</label>
                         <input type="text" name="plat_nomor" required autofocus
                             placeholder="Contoh: B 1234 ABC"
+                            pattern="^[A-Za-z]{1,2}\s*[0-9]{1,4}\s*[A-Za-z]{0,3}$"
+                            title="Format Plat Indonesia: 1-2 Huruf Wilayah + 1-4 Angka + 1-3 Huruf Seri (Contoh: B 1234 ABC)"
                             class="w-full px-3.5 py-3 bg-slate-50 border border-slate-300 rounded-xl text-lg sm:text-xl font-bold font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none uppercase text-center tracking-wider">
+                        <p class="text-[10px] text-slate-400 mt-1 text-center font-medium">Format resmi Indonesia: Kode Wilayah (B/D/AD) + Angka + Huruf Seri (Contoh: B 1234 ABC)</p>
                     </div>
 
                     <div>
@@ -619,24 +654,36 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                                 <input type="hidden" name="denda_tiket" value="<?= $detailKeluar['denda_hitung'] ?>">
                                 <input type="hidden" id="inputTotalBayar" value="<?= $detailKeluar['biaya_hitung'] ?>">
 
-                                <!-- Pemilihan Metode Bayar (Responsive Grid) -->
+                                <!-- Pemilihan Metode Bayar Lengkap (Responsive 4 Opsi) -->
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Pilih Metode Pembayaran</label>
-                                    <div class="grid grid-cols-3 gap-2 text-center text-xs">
-                                        <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-blue-600 transition has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50/70 has-[:checked]:ring-1 has-[:checked]:ring-blue-700">
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                                        <!-- 1. Tunai -->
+                                        <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-emerald-600 transition has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-50/70 has-[:checked]:ring-1 has-[:checked]:ring-emerald-700">
                                             <input type="radio" name="metode_bayar" value="TUNAI" checked onchange="pilihMetode('TUNAI')" class="peer sr-only">
                                             <i class="fa-solid fa-money-bill-wave text-emerald-600 block text-base sm:text-lg mb-1"></i>
                                             <span class="font-bold text-slate-800 block text-[11px] sm:text-xs">Tunai</span>
                                         </label>
+
+                                        <!-- 2. QRIS -->
                                         <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-blue-600 transition has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50/70 has-[:checked]:ring-1 has-[:checked]:ring-blue-700">
                                             <input type="radio" name="metode_bayar" value="QRIS" onchange="pilihMetode('QRIS')" class="peer sr-only">
                                             <i class="fa-solid fa-qrcode text-blue-600 block text-base sm:text-lg mb-1"></i>
                                             <span class="font-bold text-slate-800 block text-[11px] sm:text-xs">QRIS</span>
                                         </label>
-                                        <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-blue-600 transition has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50/70 has-[:checked]:ring-1 has-[:checked]:ring-blue-700">
+
+                                        <!-- 3. Mandiri e-Money -->
+                                        <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-amber-600 transition has-[:checked]:border-amber-700 has-[:checked]:bg-amber-50/70 has-[:checked]:ring-1 has-[:checked]:ring-amber-700">
                                             <input type="radio" name="metode_bayar" value="KARTU_EMONEY" onchange="pilihMetode('KARTU_EMONEY')" class="peer sr-only">
-                                            <i class="fa-solid fa-credit-card text-purple-600 block text-base sm:text-lg mb-1"></i>
+                                            <i class="fa-solid fa-id-card text-amber-600 block text-base sm:text-lg mb-1"></i>
                                             <span class="font-bold text-slate-800 block text-[11px] sm:text-xs">e-Money</span>
+                                        </label>
+
+                                        <!-- 4. BCA Flazz -->
+                                        <label class="p-2 sm:p-2.5 border-2 border-slate-200 rounded-xl cursor-pointer hover:border-indigo-600 transition has-[:checked]:border-indigo-700 has-[:checked]:bg-indigo-50/70 has-[:checked]:ring-1 has-[:checked]:ring-indigo-700">
+                                            <input type="radio" name="metode_bayar" value="FLAZZ" onchange="pilihMetode('FLAZZ')" class="peer sr-only">
+                                            <i class="fa-solid fa-credit-card text-indigo-600 block text-base sm:text-lg mb-1"></i>
+                                            <span class="font-bold text-slate-800 block text-[11px] sm:text-xs">BCA Flazz</span>
                                         </label>
                                     </div>
                                 </div>
@@ -665,16 +712,28 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                                     </label>
                                 </div>
 
-                                <!-- Box Simulasi Reader Kartu -->
-                                <div id="panelKartu" class="hidden p-3 bg-purple-50 border border-purple-200 rounded-xl space-y-2 text-xs text-center">
-                                    <span class="font-bold text-purple-900 block">[SIMULASI TERMINAL EDC / TAP CARD]</span>
-                                    <div class="py-2">
+                                <!-- Box Simulasi Reader Kartu Mandiri e-Money & BCA Flazz -->
+                                <div id="panelKartu" class="hidden p-3.5 bg-slate-50 border-2 border-slate-300 rounded-xl space-y-3 text-xs text-center">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <span id="badgeCardType" class="px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase bg-amber-100 text-amber-800 border border-amber-300">
+                                            TERMINAL TAP KARTU NFC/EDC
+                                        </span>
+                                    </div>
+                                    <div class="p-3 bg-white border border-dashed border-slate-300 rounded-xl">
+                                        <div class="text-3xl mb-1 text-slate-700">
+                                            <i id="iconCardType" class="fa-solid fa-id-card"></i>
+                                        </div>
+                                        <div id="labelCardTitle" class="font-bold text-slate-800 text-sm">Mandiri e-Money Tap Contactless</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">Tempelkan kartu uang elektronik fisik pada sensor reader</div>
+                                    </div>
+                                    <div>
                                         <button type="button" onclick="simulasiTapEDC()" id="btnTapSim"
-                                            class="w-full sm:w-auto px-4 py-2.5 bg-purple-700 text-white rounded-xl text-xs font-bold hover:bg-purple-800 transition">
-                                            Tempelkan Kartu (Mandiri e-Money / BCA Flazz)
+                                            class="w-full py-2.5 px-4 bg-slate-900 hover:bg-black text-amber-400 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm">
+                                            <i class="fa-solid fa-rss"></i>
+                                            <span id="textBtnTap">Tap Kartu Sekarang</span>
                                         </button>
                                     </div>
-                                    <div id="statusTapText" class="text-[11px] font-bold text-purple-700">Status: Menunggu Tap Kartu...</div>
+                                    <div id="statusTapText" class="text-[11px] font-bold text-slate-500">Status: Menunggu Tempel Kartu...</div>
                                 </div>
 
                                 <?php if ($detailKeluar['is_tiket_hilang']): ?>
@@ -691,6 +750,27 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                                     <span>Konfirmasi Bayar & Buka Palang</span>
                                 </button>
                             </form>
+
+                            <!-- Auto-detect pembayaran dari HP jika pengunjung bayar mandiri -->
+                            <script>
+                                document.addEventListener("DOMContentLoaded", function() {
+                                    var trxId = "<?= $detailKeluar['id_parkir'] ?>";
+                                    if (trxId) {
+                                        var timerKeluar = setInterval(function() {
+                                            fetch("<?= BASE_URL ?>/api/cek_status.php?id=" + trxId)
+                                                .then(function(res) { return res.json(); })
+                                                .then(function(data) {
+                                                    if (data.success && data.is_lunas) {
+                                                        clearInterval(timerKeluar);
+                                                        alert("Pembayaran Terdeteksi Sukses via " + data.metode_pembayaran + "! Palang keluar otomatis dibuka.");
+                                                        window.location.href = "index.php?flow=scan_bayar";
+                                                    }
+                                                })
+                                                .catch(function(e) {});
+                                        }, 2000);
+                                    }
+                                });
+                            </script>
                         </div>
                     <?php else: ?>
                         <div class="p-8 text-center text-slate-400 text-xs">
@@ -760,8 +840,12 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                 <div class="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg space-y-2">
                     <div class="font-mono font-bold text-base text-slate-900 bg-white p-2 rounded border"><?= htmlspecialchars($karcisBaru['plat_nomor']) ?></div>
                     <div class="font-mono text-slate-500"><?= htmlspecialchars($karcisBaru['kode_karcis']) ?></div>
-                    <!-- QR Code Rendered Locally -->
-                    <div id="qrcodeLocal" class="flex justify-center my-2"></div>
+                    <!-- QR Code Rendered Locally & Fallback CDN Image -->
+                    <div id="qrcodeLocal" class="flex justify-center my-2">
+                        <img id="qrFallbackModal" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&data=<?= urlencode($karcisBaru['kode_karcis']) ?>" 
+                             alt="QR Code" class="w-36 h-36 border border-slate-200 p-2 rounded-lg bg-white shadow-sm"
+                             onerror="this.src='https://quickchart.io/qr?text=<?= urlencode($karcisBaru['kode_karcis']) ?>&size=140';" />
+                    </div>
                     <div class="text-[10px] text-slate-500 font-medium"><?= date('d/m/Y H:i:s', strtotime($karcisBaru['waktu_masuk'])) ?> WIB • <?= htmlspecialchars($karcisBaru['nama_area']) ?></div>
                 </div>
                 <div class="flex gap-2">
@@ -777,11 +861,19 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
             </div>
         </div>
         <script>
-            // Render QR Code Lokal Client-Side Tanpa API Luar
-            new QRCode(document.getElementById("qrcodeLocal"), {
-                text: "<?= $karcisBaru['kode_karcis'] ?>",
-                width: 140,
-                height: 140
+            document.addEventListener("DOMContentLoaded", function() {
+                if (typeof QRCode !== 'undefined') {
+                    const qrEl = document.getElementById("qrcodeLocal");
+                    if (qrEl) {
+                        qrEl.innerHTML = "";
+                        new QRCode(qrEl, {
+                            text: "<?= $karcisBaru['kode_karcis'] ?>",
+                            width: 140,
+                            height: 140,
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    }
+                }
             });
 
             function cetakKarcisLangsung() {
@@ -842,8 +934,11 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
             }
         }
 
+        let metodeAktif = 'TUNAI';
+
         // Toggle Metode Pembayaran
         function pilihMetode(metode) {
+            metodeAktif = metode;
             document.getElementById('panelTunai').classList.add('hidden');
             document.getElementById('panelQRIS').classList.add('hidden');
             document.getElementById('panelKartu').classList.add('hidden');
@@ -860,18 +955,41 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                 inputUang.required = false;
                 validasiTombolBayar();
 
-                // Render QRIS Lokal jika belum
+                // Render QRIS Dinamis
                 const qrisBox = document.getElementById('qrisContainer');
                 if (!qrisBox.hasChildNodes()) {
-                    new QRCode(qrisBox, {
-                        text: "00020101021226670016ID.CO.QRIS.WWW01189360000201112233445802ID5914SMK_PARKING6007JAKARTA",
-                        width: 140,
-                        height: 140
-                    });
+                    const totalVal = document.getElementById('inputTotalBayar')?.value || 5000;
+                    const qrisPayload = "00020101021226670016ID.CO.QRIS.WWW01189360000201112233445802ID5914SMK_PARKING6007JAKARTA540" + totalVal;
+                    qrisBox.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&data=' + encodeURIComponent(qrisPayload) + '" class="w-36 h-36 border border-slate-200 p-2 rounded-xl bg-white shadow-sm">';
                 }
-            } else if (metode === 'KARTU_EMONEY') {
+            } else if (metode === 'KARTU_EMONEY' || metode === 'FLAZZ') {
                 document.getElementById('panelKartu').classList.remove('hidden');
                 inputUang.required = false;
+                
+                const isFlazz = (metode === 'FLAZZ');
+                const badge = document.getElementById('badgeCardType');
+                const icon = document.getElementById('iconCardType');
+                const label = document.getElementById('labelCardTitle');
+                const status = document.getElementById('statusTapText');
+                const btnTap = document.getElementById('btnTapSim');
+
+                if (isFlazz) {
+                    badge.innerText = "BCA FLAZZ READER";
+                    badge.className = "px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase bg-indigo-100 text-indigo-800 border border-indigo-300";
+                    icon.className = "fa-solid fa-credit-card text-indigo-600";
+                    label.innerText = "BCA Flazz Contactless Tap";
+                } else {
+                    badge.innerText = "MANDIRI E-MONEY READER";
+                    badge.className = "px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase bg-amber-100 text-amber-800 border border-amber-300";
+                    icon.className = "fa-solid fa-id-card text-amber-600";
+                    label.innerText = "Mandiri e-Money Contactless Tap";
+                }
+
+                status.innerText = "Status: Menunggu Tap Kartu...";
+                status.className = "text-[11px] font-bold text-slate-500";
+                btnTap.disabled = false;
+                document.getElementById('textBtnTap').innerText = isFlazz ? "Tempelkan Kartu BCA Flazz" : "Tempelkan Kartu Mandiri e-Money";
+
                 btnSubmit.disabled = false;
                 btnSubmit.classList.remove('opacity-50', 'cursor-not-allowed');
             }
@@ -892,13 +1010,15 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
         function simulasiTapEDC() {
             const status = document.getElementById('statusTapText');
             const btn = document.getElementById('btnTapSim');
-            status.innerText = "Membaca Chip Kartu e-Money / Flazz...";
+            const cardName = (metodeAktif === 'FLAZZ') ? 'BCA Flazz' : 'Mandiri e-Money';
+            status.innerText = "Membaca Chip Kartu " + cardName + "...";
+            status.className = "text-[11px] font-bold text-blue-600 animate-pulse";
             btn.disabled = true;
             setTimeout(() => {
-                status.innerText = "Kartu Terbaca! Saldo Berhasil Dipotong.";
+                status.innerText = "Kartu " + cardName + " Terbaca! Saldo Berhasil Dipotong.";
                 status.className = "text-[11px] font-bold text-emerald-700";
-                btn.innerText = "Tap Berhasil Selesai";
-            }, 1000);
+                document.getElementById('textBtnTap').innerText = "Tap Berhasil Selesai";
+            }, 900);
         }
 
         <!-- Camera Scanner & Pencarian Karcis -->

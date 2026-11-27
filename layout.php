@@ -29,7 +29,7 @@ function renderHeader($title = 'Dashboard', $activeMenu = 'dashboard') {
     <aside class="no-print w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col justify-between border-r border-slate-800">
         <div>
             <!-- Brand -->
-            <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+            <a href="<?= BASE_URL ?>/" class="p-5 border-b border-slate-800 flex items-center gap-3 hover:bg-slate-800/40 transition">
                 <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
                     <i class="fa-solid fa-square-parking text-2xl"></i>
                 </div>
@@ -37,7 +37,7 @@ function renderHeader($title = 'Dashboard', $activeMenu = 'dashboard') {
                     <h1 class="font-bold text-sm leading-tight tracking-wide text-white"><?= APP_NAME ?></h1>
                     <span class="text-[10px] text-blue-400 font-semibold tracking-wider uppercase"><?= SCHOOL_NAME ?></span>
                 </div>
-            </div>
+            </a>
 
             <!-- Profile Info Card -->
             <div class="p-4 mx-3 my-3 rounded-xl bg-slate-800/60 border border-slate-700/50 flex items-center gap-3">
@@ -58,53 +58,53 @@ function renderHeader($title = 'Dashboard', $activeMenu = 'dashboard') {
                 <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Navigasi Utama</div>
 
                 <?php if ($role === 'admin'): ?>
-                    <a href="<?= BASE_URL ?>/admin/index.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-gauge-high w-4 text-center"></i>
                         <span>Dashboard Utama</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/admin/tarif.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'tarif' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin/tarif" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'tarif' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-tags w-4 text-center"></i>
                         <span>CRUD Tarif Parkir</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/admin/area.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'area' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin/area" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'area' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-map-location-dot w-4 text-center"></i>
                         <span>CRUD Area Parkir</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/admin/kendaraan.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'kendaraan' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin/kendaraan" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'kendaraan' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-car-side w-4 text-center"></i>
                         <span>CRUD Kendaraan</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/admin/user.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'user' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin/user" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'user' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-users-gear w-4 text-center"></i>
                         <span>CRUD User (Pengguna)</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/admin/log.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'log' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/admin/log" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'log' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
                         <span>Akses Log Aktivitas</span>
                     </a>
                 <?php endif; ?>
 
                 <?php if ($role === 'petugas'): ?>
-                    <a href="<?= BASE_URL ?>/petugas/index.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/petugas" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-gauge-high w-4 text-center"></i>
                         <span>Dashboard Kasir</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/petugas/transaksi.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'transaksi' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/petugas/transaksi" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'transaksi' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-cash-register w-4 text-center"></i>
                         <span>Transaksi Masuk & Keluar</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/petugas/monitoring.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'monitoring' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/petugas/monitoring" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'monitoring' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-square-parking w-4 text-center"></i>
                         <span>Status Slot Parkir</span>
                     </a>
                 <?php endif; ?>
 
                 <?php if ($role === 'owner'): ?>
-                    <a href="<?= BASE_URL ?>/owner/index.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/owner" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'dashboard' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-chart-line w-4 text-center"></i>
                         <span>Dashboard Owner</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/owner/laporan.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'laporan' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
+                    <a href="<?= BASE_URL ?>/owner/laporan" class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition <?= $activeMenu === 'laporan' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' ?>">
                         <i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i>
                         <span>Rekap Transaksi & Waktu</span>
                     </a>

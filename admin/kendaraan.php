@@ -11,24 +11,32 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $id_kendaraan = $_POST['id_kendaraan'] ?? '';
-    $plat_nomor = strtoupper(trim($_POST['plat_nomor'] ?? ''));
+    $raw_plat = trim($_POST['plat_nomor'] ?? '');
     $jenis_kendaraan = trim($_POST['jenis_kendaraan'] ?? '');
     $warna = trim($_POST['warna'] ?? '');
     $pemilik = trim($_POST['pemilik'] ?? '');
 
+    $valPlat = validasiPlatNomor($raw_plat);
+
     if ($action === 'create') {
-        if (empty($plat_nomor) || empty($jenis_kendaraan)) {
-            $err = 'Plat nomor dan jenis kendaraan wajib diisi!';
+        if (!$valPlat['valid']) {
+            $err = $valPlat['pesan'];
+        } elseif (empty($jenis_kendaraan)) {
+            $err = 'Jenis kendaraan wajib dipilih!';
         } else {
+            $plat_nomor = $valPlat['plat'];
             $stmt = $pdo->prepare("INSERT INTO " . T_KENDARAAN . " (plat_nomor, jenis_kendaraan, warna, pemilik, id_user) VALUES (?, ?, ?, ?, ?)");
             $stmt->execute([$plat_nomor, $jenis_kendaraan, $warna, $pemilik, $_SESSION['user_id']]);
             catatLog($pdo, $_SESSION['user_id'], "Admin mendaftarkan kendaraan plat {$plat_nomor} ({$jenis_kendaraan})");
             $msg = "Kendaraan plat {$plat_nomor} berhasil didaftarkan!";
         }
     } elseif ($action === 'update') {
-        if (empty($plat_nomor) || empty($jenis_kendaraan) || empty($id_kendaraan)) {
+        if (!$valPlat['valid']) {
+            $err = $valPlat['pesan'];
+        } elseif (empty($jenis_kendaraan) || empty($id_kendaraan)) {
             $err = 'Data perubahan kendaraan tidak valid!';
         } else {
+            $plat_nomor = $valPlat['plat'];
             $stmt = $pdo->prepare("UPDATE " . T_KENDARAAN . " SET plat_nomor = ?, jenis_kendaraan = ?, warna = ?, pemilik = ? WHERE id_kendaraan = ?");
             $stmt->execute([$plat_nomor, $jenis_kendaraan, $warna, $pemilik, $id_kendaraan]);
             catatLog($pdo, $_SESSION['user_id'], "Admin mengupdate data kendaraan ID #{$id_kendaraan} ({$plat_nomor})");
@@ -40,10 +48,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['hapus'])) {
     $id_hapus = intval($_GET['hapus']);
     try {
-        $stmt = $pdo->prepare("DELETE FROM " . T_KENDARAAN . " WHERE id_kendaraan = ?");
-        $stmt->execute([$id_hapus]);
-        catatLog($pdo, $_SESSION['user_id'], "Admin menghapus kendaraan ID #{$id_hapus}");
-        $msg = "Data kendaraan berhasil dihapus!";
+        // Cek apakah kendaraan masih terkait transaksi aktif atau riwayat
+        $cekTrx = $pdo->prepare("SELECT COUNT(*) FROM " . T_TRANSAKSI . " WHERE id_kendaraan = ?");
+        $cekTrx->execute([$id_hapus]);
+        if ($cekTrx->fetchColumn() > 0) {
+            $err = "Gagal menghapus: Kendaraan ini memiliki data transaksi parkir! Tidak boleh dihapus agar laporan omzet tetap valid.";
+        } else {
+            $stmt = $pdo->prepare("DELETE FROM " . T_KENDARAAN . " WHERE id_kendaraan = ?");
+            $stmt->execute([$id_hapus]);
+            catatLog($pdo, $_SESSION['user_id'], "Admin menghapus kendaraan ID #{$id_hapus}");
+            $msg = "Data kendaraan berhasil dihapus!";
+        }
     } catch (Exception $e) {
         $err = "Gagal menghapus kendaraan: Terkait riwayat transaksi parkir!";
     }

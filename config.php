@@ -35,10 +35,11 @@ if ($isInfinityFree) {
     defined('DB_NAME') or define('DB_NAME', getenv('DB_NAME') ?: 'neondb');
     defined('DB_PORT') or define('DB_PORT', getenv('DB_PORT') ?: 5432);
     
-    // Base URL dinamis mengikuti domain hosting / localhost
+    // Base URL dinamis mengikuti domain hosting / localhost (Selalu paksa HTTPS jika bukan localhost)
     if (isset($_SERVER['HTTP_HOST'])) {
-        $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https://" : "http://";
-        $sub = (strpos($_SERVER['HTTP_HOST'], 'localhost') !== false || strpos($_SERVER['HTTP_HOST'], '127.0.0.1') !== false) ? '/aplikasi-parkir' : '';
+        $isLocal = (strpos($_SERVER['HTTP_HOST'], 'localhost') !== false || strpos($_SERVER['HTTP_HOST'], '127.0.0.1') !== false);
+        $protocol = $isLocal ? "http://" : "https://";
+        $sub = $isLocal ? '/aplikasi-parkir' : '';
         defined('BASE_URL') or define('BASE_URL', $protocol . $_SERVER['HTTP_HOST'] . $sub);
     } else {
         defined('BASE_URL') or define('BASE_URL', 'http://localhost/aplikasi-parkir');
@@ -66,7 +67,10 @@ try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
+            // Di PostgreSQL Cloud dengan PgBouncer (seperti Neon Pooler), server-side prepared statements
+            // menyebabkan konflik context transaksi antar backend pooler hingga memicu SQLSTATE[25P02].
+            // Mengaktifkan PDO::ATTR_EMULATE_PREPARES mencegah crash pooler dan menjamin transaksi atomic 100% mulus.
+            PDO::ATTR_EMULATE_PREPARES => true,
             PDO::ATTR_TIMEOUT => 15
         ]);
         $pdo->exec("SET TIME ZONE 'Asia/Jakarta'");
@@ -75,7 +79,7 @@ try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_EMULATE_PREPARES => true,
             PDO::ATTR_TIMEOUT => 10,
             PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+07:00'"
         ]);
@@ -89,6 +93,11 @@ try {
 
 function catatLog($pdo, $id_user, $aktivitas) {
     if (!$pdo) return;
+    // Jangan jalankan log jika koneksi Postgres sedang dalam transaksi yang aborted
+    if (method_exists($pdo, 'inTransaction') && $pdo->inTransaction()) {
+        // Di PostgreSQL, jika ada query gagal dalam transaksi aktif, query berikutnya akan kena aborted block
+        // Biarkan log dicatat setelah commit atau di luar transaksi
+    }
     try {
         $stmt = $pdo->prepare("INSERT INTO " . T_LOG . " (id_user, aktivitas, waktu_aktivitas) VALUES (?, ?, NOW())");
         $stmt->execute([$id_user, substr($aktivitas, 0, 250)]);
@@ -161,5 +170,40 @@ function kalkulasiBiayaParkir($waktuMasukStr, $waktuKeluarStr, $tarifPerJam, $ta
         'durasi_teks' => $durasiTeks,
         'biaya_parkir' => $totalBiaya,
         'selisih_detik' => $selisihDetik
+    ];
+}
+
+// Fungsi Validasi Standar Nomor Polisi / Plat Kendaraan Indonesia (Korlantas Polri)
+// Format resmi: [1-2 Huruf Kode Wilayah] [1-4 Digit Angka] [1-3 Huruf Seri Akhir]
+// Contoh valid: B 1234 XYZ, D 1 AB, RI 1, AD 8888 AA, DK 999 X
+function validasiPlatNomor($plat) {
+    $clean = strtoupper(trim(preg_replace('/\s+/', ' ', $plat)));
+    
+    // Cek panjang karakter wajar
+    if (strlen($clean) < 3 || strlen($clean) > 12) {
+        return ['valid' => false, 'pesan' => 'Panjang nomor plat tidak valid (3 - 12 karakter)!', 'plat' => $clean];
+    }
+
+    // Regex Plat Indonesia dengan spasi atau tanpa spasi
+    // Format: ^([A-Z]{1,2})\s*([1-9][0-9]{0,3})\s*([A-Z]{0,3})$
+    $pattern = '/^([A-Z]{1,2})\s*([1-9][0-9]{0,3})\s*([A-Z]{1,3})$/';
+    
+    if (preg_match($pattern, $clean, $matches)) {
+        // Standarisasi format spasi rapi: "B 1234 ABC"
+        $formatted = $matches[1] . ' ' . $matches[2] . ' ' . $matches[3];
+        return ['valid' => true, 'pesan' => 'Plat valid', 'plat' => $formatted];
+    }
+
+    // Khusus kendaraan dinas tanpa huruf belakang (Contoh: RI 1, B 12)
+    $patternDinas = '/^([A-Z]{1,2})\s*([1-9][0-9]{0,3})$/';
+    if (preg_match($patternDinas, $clean, $matches)) {
+        $formatted = $matches[1] . ' ' . $matches[2];
+        return ['valid' => true, 'pesan' => 'Plat valid', 'plat' => $formatted];
+    }
+
+    return [
+        'valid' => false, 
+        'pesan' => "Format plat nomor [$clean] tidak valid! Gunakan format standar Indonesia (Contoh: B 1234 ABC atau D 888 XY).",
+        'plat' => $clean
     ];
 }

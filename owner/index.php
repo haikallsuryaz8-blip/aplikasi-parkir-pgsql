@@ -5,26 +5,47 @@ require_once __DIR__ . '/../layout.php';
 
 requireAuth(['owner', 'admin']);
 
-// Ringkasan Keuangan & Operasional
-$totalPendapatanAll = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " WHERE status = 'keluar'")->fetchColumn();
-$totalTrxAll = $pdo->query("SELECT COUNT(*) FROM " . T_TRANSAKSI . " WHERE status = 'keluar'")->fetchColumn();
-$pendapatanBulanIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " WHERE MONTH(waktu_keluar) = MONTH(CURDATE()) AND YEAR(waktu_keluar) = YEAR(CURDATE()) AND status = 'keluar'")->fetchColumn();
-$pendapatanHariIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " WHERE DATE(waktu_keluar) = CURDATE() AND status = 'keluar'")->fetchColumn();
+// Ringkasan Keuangan & Operasional (Support PostgreSQL & MySQL)
+$isPgsql = (defined('DB_DRIVER') && DB_DRIVER === 'pgsql');
+
+$totalPendapatanAll = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " WHERE status = 'keluar' OR status_kendaraan = 'keluar'")->fetchColumn();
+$totalTrxAll = $pdo->query("SELECT COUNT(*) FROM " . T_TRANSAKSI . " WHERE status = 'keluar' OR status_kendaraan = 'keluar'")->fetchColumn();
+
+if ($isPgsql) {
+    $pendapatanBulanIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " 
+        WHERE EXTRACT(MONTH FROM waktu_keluar) = EXTRACT(MONTH FROM CURRENT_DATE) 
+        AND EXTRACT(YEAR FROM waktu_keluar) = EXTRACT(YEAR FROM CURRENT_DATE) 
+        AND (status = 'keluar' OR status_kendaraan = 'keluar')")->fetchColumn();
+
+    $pendapatanHariIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " 
+        WHERE CAST(waktu_keluar AS DATE) = CURRENT_DATE 
+        AND (status = 'keluar' OR status_kendaraan = 'keluar')")->fetchColumn();
+} else {
+    $pendapatanBulanIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " 
+        WHERE MONTH(waktu_keluar) = MONTH(CURDATE()) AND YEAR(waktu_keluar) = YEAR(CURDATE()) 
+        AND (status = 'keluar' OR status_kendaraan = 'keluar')")->fetchColumn();
+
+    $pendapatanHariIni = $pdo->query("SELECT COALESCE(SUM(biaya_total), 0) FROM " . T_TRANSAKSI . " 
+        WHERE DATE(waktu_keluar) = CURDATE() 
+        AND (status = 'keluar' OR status_kendaraan = 'keluar')")->fetchColumn();
+}
 
 // Distribusi Kendaraan
 $distribusi = $pdo->query("SELECT k.jenis_kendaraan, COUNT(t.id_parkir) as total_unit, COALESCE(SUM(t.biaya_total), 0) as total_omzet 
     FROM " . T_TRANSAKSI . " t 
     JOIN " . T_KENDARAAN . " k ON t.id_kendaraan = k.id_kendaraan 
-    WHERE t.status = 'keluar' 
+    WHERE t.status = 'keluar' OR t.status_kendaraan = 'keluar'
     GROUP BY k.jenis_kendaraan")->fetchAll();
 
 // 10 Transaksi Pendapatan Terkini
-$transaksis = $pdo->query("SELECT t.*, k.plat_nomor, k.jenis_kendaraan, a.nama_area, u.nama_lengkap as kasir 
+$transaksis = $pdo->query("SELECT t.*, k.plat_nomor, k.jenis_kendaraan, a.nama_area, 
+    COALESCE(uk.nama_lengkap, u.nama_lengkap, 'Kasir Gate Out') as kasir 
     FROM " . T_TRANSAKSI . " t 
     JOIN " . T_KENDARAAN . " k ON t.id_kendaraan = k.id_kendaraan 
     JOIN " . T_AREA . " a ON t.id_area = a.id_area 
     LEFT JOIN " . T_USER . " u ON t.id_user = u.id_user 
-    WHERE t.status = 'keluar' 
+    LEFT JOIN " . T_USER . " uk ON t.id_user_keluar = uk.id_user 
+    WHERE t.status = 'keluar' OR t.status_kendaraan = 'keluar' 
     ORDER BY t.waktu_keluar DESC LIMIT 10")->fetchAll();
 
 renderHeader('Dashboard Owner & Pengawas', 'dashboard');
