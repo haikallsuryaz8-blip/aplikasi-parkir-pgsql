@@ -3,50 +3,76 @@
 // SISTEM MANAJEMEN PARKIR - SINGLE PORTAL ENTERPRISE POS
 require_once __DIR__ . '/config.php';
 
-// AUTO-MIGRATION SILENT CHECK (Memastikan kolom-kolom baru selalu terpasang di database live)
+// AUTO-MIGRATION SILENT CHECK (Mendukung MySQL & PostgreSQL)
 try {
-    $cekCols = $pdo->query("SHOW COLUMNS FROM " . T_TRANSAKSI)->fetchAll(PDO::FETCH_COLUMN);
+    if (defined('DB_DRIVER') && DB_DRIVER === 'pgsql') {
+        $stmtCols = $pdo->prepare("SELECT column_name FROM information_schema.columns WHERE table_name = ?");
+        $stmtCols->execute([T_TRANSAKSI]);
+        $cekCols = $stmtCols->fetchAll(PDO::FETCH_COLUMN);
+    } else {
+        $cekCols = $pdo->query("SHOW COLUMNS FROM " . T_TRANSAKSI)->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     if (!in_array('status_kendaraan', $cekCols)) {
-        // Jalankan migrasi kolom yang belum ada
-        if (!in_array('biaya_parkir', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN biaya_parkir DECIMAL(10,0) NOT NULL DEFAULT 0 AFTER durasi_jam");
+        if (defined('DB_DRIVER') && DB_DRIVER === 'pgsql') {
+            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " 
+                ADD COLUMN IF NOT EXISTS biaya_parkir NUMERIC(10,0) NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS denda_tiket NUMERIC(10,0) NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS uang_diterima NUMERIC(10,0) DEFAULT NULL,
+                ADD COLUMN IF NOT EXISTS uang_kembalian NUMERIC(10,0) DEFAULT NULL,
+                ADD COLUMN IF NOT EXISTS status_kendaraan VARCHAR(20) NOT NULL DEFAULT 'parkir',
+                ADD COLUMN IF NOT EXISTS status_pembayaran VARCHAR(25) NOT NULL DEFAULT 'belum_bayar',
+                ADD COLUMN IF NOT EXISTS metode_pembayaran VARCHAR(20) DEFAULT NULL,
+                ADD COLUMN IF NOT EXISTS id_user_keluar INT DEFAULT NULL,
+                ADD COLUMN IF NOT EXISTS keterangan_keluar VARCHAR(150) DEFAULT NULL");
+        } else {
+            // Jalankan migrasi kolom yang belum ada untuk MySQL
+            if (!in_array('biaya_parkir', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN biaya_parkir DECIMAL(10,0) NOT NULL DEFAULT 0 AFTER durasi_jam");
+            }
+            if (!in_array('denda_tiket', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN denda_tiket DECIMAL(10,0) NOT NULL DEFAULT 0 AFTER biaya_parkir");
+            }
+            if (!in_array('uang_diterima', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN uang_diterima DECIMAL(10,0) NULL DEFAULT NULL AFTER biaya_total");
+            }
+            if (!in_array('uang_kembalian', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN uang_kembalian DECIMAL(10,0) NULL DEFAULT NULL AFTER uang_diterima");
+            }
+            if (!in_array('status_kendaraan', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN status_kendaraan ENUM('parkir','menunggu_keluar','keluar') NOT NULL DEFAULT 'parkir' AFTER uang_kembalian");
+            }
+            if (!in_array('status_pembayaran', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN status_pembayaran ENUM('belum_bayar','menunggu_verifikasi','lunas') NOT NULL DEFAULT 'belum_bayar' AFTER status_kendaraan");
+            }
+            if (!in_array('metode_pembayaran', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN metode_pembayaran ENUM('TUNAI','QRIS','KARTU_EMONEY','UNKNOWN') NULL DEFAULT NULL AFTER status_pembayaran");
+            }
+            if (!in_array('id_user_keluar', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN id_user_keluar INT(11) NULL DEFAULT NULL AFTER id_user");
+            }
+            if (!in_array('keterangan_keluar', $cekCols)) {
+                $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN keterangan_keluar VARCHAR(150) NULL DEFAULT NULL AFTER id_area");
+            }
+            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " MODIFY kode_karcis VARCHAR(35) NOT NULL");
         }
-        if (!in_array('denda_tiket', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN denda_tiket DECIMAL(10,0) NOT NULL DEFAULT 0 AFTER biaya_parkir");
-        }
-        if (!in_array('uang_diterima', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN uang_diterima DECIMAL(10,0) NULL DEFAULT NULL AFTER biaya_total");
-        }
-        if (!in_array('uang_kembalian', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN uang_kembalian DECIMAL(10,0) NULL DEFAULT NULL AFTER uang_diterima");
-        }
-        if (!in_array('status_kendaraan', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN status_kendaraan ENUM('parkir','menunggu_keluar','keluar') NOT NULL DEFAULT 'parkir' AFTER uang_kembalian");
-        }
-        if (!in_array('status_pembayaran', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN status_pembayaran ENUM('belum_bayar','menunggu_verifikasi','lunas') NOT NULL DEFAULT 'belum_bayar' AFTER status_kendaraan");
-        }
-        if (!in_array('metode_pembayaran', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN metode_pembayaran ENUM('TUNAI','QRIS','KARTU_EMONEY','UNKNOWN') NULL DEFAULT NULL AFTER status_pembayaran");
-        }
-        if (!in_array('id_user_keluar', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN id_user_keluar INT(11) NULL DEFAULT NULL AFTER id_user");
-        }
-        if (!in_array('keterangan_keluar', $cekCols)) {
-            $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " ADD COLUMN keterangan_keluar VARCHAR(150) NULL DEFAULT NULL AFTER id_area");
-        }
-        $pdo->exec("ALTER TABLE " . T_TRANSAKSI . " MODIFY kode_karcis VARCHAR(35) NOT NULL");
         // Sync data lama
         $pdo->exec("UPDATE " . T_TRANSAKSI . " SET status_kendaraan = 'parkir', status_pembayaran = 'belum_bayar', biaya_parkir = 0 WHERE status = 'masuk'");
         $pdo->exec("UPDATE " . T_TRANSAKSI . " SET status_kendaraan = 'keluar', status_pembayaran = 'lunas', biaya_parkir = biaya_total, metode_pembayaran = COALESCE(metode_pembayaran, 'UNKNOWN') WHERE status = 'keluar'");
     }
 
-    $cekTarif = $pdo->query("SHOW COLUMNS FROM " . T_TARIF)->fetchAll(PDO::FETCH_COLUMN);
+    if (defined('DB_DRIVER') && DB_DRIVER === 'pgsql') {
+        $stmtTarif = $pdo->prepare("SELECT column_name FROM information_schema.columns WHERE table_name = ?");
+        $stmtTarif->execute([T_TARIF]);
+        $cekTarif = $stmtTarif->fetchAll(PDO::FETCH_COLUMN);
+    } else {
+        $cekTarif = $pdo->query("SHOW COLUMNS FROM " . T_TARIF)->fetchAll(PDO::FETCH_COLUMN);
+    }
     if (!in_array('tarif_maksimal_24jam', $cekTarif)) {
-        $pdo->exec("ALTER TABLE " . T_TARIF . " ADD COLUMN tarif_maksimal_24jam DECIMAL(10,0) NOT NULL DEFAULT 0 AFTER tarif_per_jam");
+        $pdo->exec("ALTER TABLE " . T_TARIF . " ADD COLUMN tarif_maksimal_24jam NUMERIC(10,0) NOT NULL DEFAULT 0");
     }
     if (!in_array('denda_karcis_hilang', $cekTarif)) {
-        $pdo->exec("ALTER TABLE " . T_TARIF . " ADD COLUMN denda_karcis_hilang DECIMAL(10,0) NOT NULL DEFAULT 25000 AFTER tarif_maksimal_24jam");
+        $pdo->exec("ALTER TABLE " . T_TARIF . " ADD COLUMN denda_karcis_hilang NUMERIC(10,0) NOT NULL DEFAULT 25000");
     }
 } catch (Exception $e) {}
 
