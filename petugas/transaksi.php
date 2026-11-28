@@ -125,8 +125,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_proses_keluar'
     $id_area = intval($_POST['id_area'] ?? 0);
 
     if ($id_parkir > 0) {
-        $stmtOut = $pdo->prepare("UPDATE " . T_TRANSAKSI . " SET waktu_keluar = NOW(), durasi_jam = ?, biaya_total = ?, status = 'keluar' WHERE id_parkir = ?");
-        $stmtOut->execute([$durasi_jam, $biaya_total, $id_parkir]);
+        $stmtOut = $pdo->prepare("UPDATE " . T_TRANSAKSI . " SET 
+            waktu_keluar = NOW(), 
+            durasi_jam = ?, 
+            biaya_parkir = ?,
+            biaya_total = ?, 
+            status = 'keluar',
+            status_kendaraan = 'keluar',
+            status_pembayaran = 'lunas',
+            metode_pembayaran = 'Tunai (Loket)',
+            keterangan_keluar = 'Keluar dan dibayar tunai di loket petugas'
+            WHERE id_parkir = ?");
+        $stmtOut->execute([$durasi_jam, $biaya_total, $biaya_total, $id_parkir]);
 
         $pdo->prepare("UPDATE " . T_AREA . " SET terisi = GREATEST(0, terisi - 1) WHERE id_area = ?")->execute([$id_area]);
 
