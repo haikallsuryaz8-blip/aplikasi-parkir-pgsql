@@ -62,10 +62,10 @@ renderHeader('Akses Log Aktivitas Sistem (Audit Trail)', 'log');
                                     <p class="font-semibold text-slate-800"><?= htmlspecialchars($l['nama_lengkap'] ?? 'System') ?></p>
                                     <span class="text-[10px] text-slate-500 capitalize"><?= htmlspecialchars($l['role'] ?? '-') ?></span>
                                 </td>
-                                <td class="p-4">
-                                    <span class="text-slate-700 font-medium bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200">
+                                <td class="p-4 align-top">
+                                    <div class="block w-full text-slate-700 font-medium bg-slate-50 px-3.5 py-2 rounded-lg border border-slate-200 leading-relaxed break-words">
                                         <?= htmlspecialchars($l['aktivitas']) ?>
-                                    </span>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
