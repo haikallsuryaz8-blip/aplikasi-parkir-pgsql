@@ -30,9 +30,7 @@ function renderHeader($title = 'Dashboard', $activeMenu = 'dashboard') {
         <div>
             <!-- Brand -->
             <a href="<?= BASE_URL ?>/" class="p-5 border-b border-slate-800 flex items-center gap-3 hover:bg-slate-800/40 transition">
-                <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-                    <i class="fa-solid fa-square-parking text-2xl"></i>
-                </div>
+                <img src="<?= BASE_URL ?>/public/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-10 h-10 object-contain flex-shrink-0">
                 <div>
                     <h1 class="font-bold text-sm leading-tight tracking-wide text-white"><?= APP_NAME ?></h1>
                     <span class="text-[10px] text-blue-400 font-semibold tracking-wider uppercase"><?= SCHOOL_NAME ?></span>
