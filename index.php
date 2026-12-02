@@ -794,9 +794,35 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
                 <form method="POST" action="" class="space-y-4 text-xs">
                     <input type="hidden" name="action_login" value="1">
                     <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Masuk Sebagai</label>
+                        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <label class="cursor-pointer text-center">
+                                <input type="radio" name="login_role" value="admin" class="sr-only peer" checked onchange="document.getElementById('loginUsername').placeholder='Username Admin (misal: admin)'">
+                                <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-blue-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-user-shield text-xs"></i>
+                                    <span>Admin</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer text-center">
+                                <input type="radio" name="login_role" value="petugas" class="sr-only peer" onchange="document.getElementById('loginUsername').placeholder='Username Petugas (misal: petugas)'">
+                                <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-user-tie text-xs"></i>
+                                    <span>Petugas</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer text-center">
+                                <input type="radio" name="login_role" value="owner" class="sr-only peer" onchange="document.getElementById('loginUsername').placeholder='Username Owner (misal: owner)'">
+                                <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-purple-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-crown text-xs"></i>
+                                    <span>Owner</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
                         <label class="block font-bold text-slate-700 mb-1">Username</label>
-                        <input type="text" name="username" id="loginUsername" required placeholder="admin / petugas / owner"
-                            class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium outline-none">
+                        <input type="text" name="username" id="loginUsername" required placeholder="Username Admin (misal: admin)"
+                            class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Password</label>
