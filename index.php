@@ -409,9 +409,7 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
         <div class="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-blue-700 flex items-center justify-center text-white text-lg sm:text-xl font-bold flex-shrink-0">
-                        <i class="fa-solid fa-square-parking"></i>
-                    </div>
+                    <img src="<?= BASE_URL ?>/assets/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-9 h-9 sm:w-10 sm:h-10 object-contain flex-shrink-0">
                     <div>
                         <h1 class="font-bold text-sm sm:text-base leading-tight text-slate-900"><?= APP_NAME ?></h1>
                         <p class="text-[10px] sm:text-xs text-slate-500 font-medium"><?= SCHOOL_NAME ?> • Terminal POS</p>

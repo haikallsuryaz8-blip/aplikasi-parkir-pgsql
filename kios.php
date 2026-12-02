@@ -110,9 +110,7 @@ $slotInfo = $pdo->query("SELECT nama_area, kapasitas, terisi, (kapasitas - teris
     <!-- Navbar Atas Kios -->
     <header class="flex items-center justify-between border-b border-white/10 pb-4 max-w-5xl w-full mx-auto">
         <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-blue-600/40">
-                <i class="fa-solid fa-square-parking"></i>
-            </div>
+            <img src="<?= BASE_URL ?>/assets/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-12 h-12 object-contain flex-shrink-0">
             <div>
                 <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white"><?= APP_NAME ?></h1>
                 <p class="text-xs text-blue-300 font-medium">KIOS TIKET MANDIRI • GATE IN (PINTU MASUK)</p>
