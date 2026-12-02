@@ -166,9 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         </script>
 
-        <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 text-center">
-            <span class="text-[11px] text-slate-500">© 2026 <?= APP_NAME ?> • <?= SCHOOL_NAME ?></span>
-        </div>
+        <p class="text-center text-[11px] text-slate-400 mt-5">
+            &copy; 2026 <?= APP_NAME ?> &bull; <?= SCHOOL_NAME ?>
+        </p>
     </div>
 
 </body>
