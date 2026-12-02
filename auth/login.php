@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
         <!-- Header -->
         <div class="bg-blue-800 text-white p-6 text-center">
-            <img src="<?= BASE_URL ?>/assets/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-sm">
+            <img src="<?= BASE_URL ?>/public/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-sm">
             <h1 class="text-2xl font-bold tracking-tight"><?= APP_NAME ?></h1>
             <p class="text-xs text-blue-200 mt-1"><?= SCHOOL_NAME ?> • Asesmen Akhir Sekolah</p>
         </div>
