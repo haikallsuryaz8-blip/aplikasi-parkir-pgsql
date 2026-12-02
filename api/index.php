@@ -6,6 +6,11 @@ $baseDir = dirname(__DIR__);
 
 // Jika akses root '/'
 if (empty($uri)) {
+    session_start();
+    if (empty($_SESSION['role'])) {
+        require $baseDir . '/auth/login.php';
+        exit;
+    }
     require $baseDir . '/index.php';
     exit;
 }

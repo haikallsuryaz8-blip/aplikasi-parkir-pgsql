@@ -67,31 +67,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     </style>
 </head>
-<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+<body class="bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 min-h-screen flex items-center justify-center p-4 sm:p-6 text-slate-800 antialiased relative overflow-hidden">
 
-    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-        <!-- Header -->
-        <div class="bg-blue-800 text-white p-6 text-center">
-            <img src="<?= BASE_URL ?>/public/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-sm">
-            <h1 class="text-2xl font-bold tracking-tight"><?= APP_NAME ?></h1>
-            <p class="text-xs text-blue-200 mt-1"><?= SCHOOL_NAME ?> • Asesmen Akhir Sekolah</p>
-        </div>
+    <!-- Decorative Glow Circles -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
-        <!-- Form Body -->
-        <div class="p-6 sm:p-8">
-            <div class="mb-6">
-                <h2 class="text-lg font-semibold text-slate-800">Masuk ke Sistem</h2>
-                <p class="text-sm text-slate-500">Silakan masukkan akun Anda (Admin, Petugas, atau Owner)</p>
+    <div class="w-full max-w-md relative z-10">
+        <div class="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/40 border border-white/20 p-7 sm:p-9 transition-all">
+            <!-- School Header & Identity -->
+            <div class="text-center mb-6">
+                <img src="<?= BASE_URL ?>/public/images/logo-jp1.png" alt="Logo SMK Jakarta Pusat 1" class="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-sm">
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900"><?= APP_NAME ?></h1>
+                <p class="text-xs font-semibold text-blue-600 uppercase tracking-wider mt-1">
+                    <?= SCHOOL_NAME ?>
+                </p>
+                <div class="inline-flex items-center space-x-1.5 mt-2.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>Tahun Ajaran 2026</span>
+                </div>
             </div>
 
             <?php if (!empty($error)): ?>
-                <div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-3">
-                    <i class="fa-solid fa-triangle-exclamation text-red-500 text-base"></i>
+                <div class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5">
+                    <i class="fa-solid fa-circle-exclamation text-rose-500 text-sm flex-shrink-0"></i>
                     <span><?= htmlspecialchars($error) ?></span>
                 </div>
             <?php endif; ?>
 
-            <form id="formLogin" method="POST" action="" class="space-y-4">
+            <form id="formLogin" method="POST" action="<?= BASE_URL ?>/auth/login" class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Masuk Sebagai</label>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <label class="cursor-pointer text-center">
+                            <input type="radio" name="login_role" value="admin" class="sr-only peer" checked onchange="document.getElementById('username').placeholder='Username Admin (misal: admin)'">
+                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-blue-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-user-shield text-xs"></i>
+                                <span>Admin</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer text-center">
+                            <input type="radio" name="login_role" value="petugas" class="sr-only peer" onchange="document.getElementById('username').placeholder='Username Petugas (misal: petugas)'">
+                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-user-tie text-xs"></i>
+                                <span>Petugas</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer text-center">
+                            <input type="radio" name="login_role" value="owner" class="sr-only peer" onchange="document.getElementById('username').placeholder='Username Owner (misal: owner)'">
+                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-purple-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-crown text-xs"></i>
+                                <span>Owner</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
                     <div class="relative">
