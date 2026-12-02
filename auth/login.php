@@ -97,32 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <form id="formLogin" method="POST" action="<?= BASE_URL ?>/auth/login" class="space-y-4">
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Masuk Sebagai</label>
-                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                        <label class="cursor-pointer text-center">
-                            <input type="radio" name="login_role" value="admin" class="sr-only peer" checked onchange="document.getElementById('username').placeholder='Username Admin (misal: admin)'">
-                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-blue-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-user-shield text-xs"></i>
-                                <span>Admin</span>
-                            </div>
-                        </label>
-                        <label class="cursor-pointer text-center">
-                            <input type="radio" name="login_role" value="petugas" class="sr-only peer" onchange="document.getElementById('username').placeholder='Username Petugas (misal: petugas)'">
-                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-user-tie text-xs"></i>
-                                <span>Petugas</span>
-                            </div>
-                        </label>
-                        <label class="cursor-pointer text-center">
-                            <input type="radio" name="login_role" value="owner" class="sr-only peer" onchange="document.getElementById('username').placeholder='Username Owner (misal: owner)'">
-                            <div class="py-2 px-2 rounded-lg text-xs font-medium text-slate-600 peer-checked:bg-white peer-checked:text-purple-700 peer-checked:font-semibold peer-checked:shadow-sm transition-all flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-crown text-xs"></i>
-                                <span>Owner</span>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-                <div>
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
