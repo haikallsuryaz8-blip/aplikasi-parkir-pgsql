@@ -74,6 +74,19 @@ try {
             PDO::ATTR_TIMEOUT => 15
         ]);
         $pdo->exec("SET TIME ZONE 'Asia/Jakarta'");
+
+        // Auto-init schema PostgreSQL jika tabel belum ada
+        $hasUserTable = $pdo->query("SELECT to_regclass('public." . T_USER . "')")->fetchColumn();
+        if (!$hasUserTable) {
+            $schemaFile = __DIR__ . '/database/schema_postgresql.sql';
+            if (file_exists($schemaFile)) {
+                $pdo->exec(file_get_contents($schemaFile));
+            }
+            $seedFile = __DIR__ . '/database/seed_rubrik_100.sql';
+            if (file_exists($seedFile)) {
+                $pdo->exec(file_get_contents($seedFile));
+            }
+        }
     } else {
         $dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4";
         $pdo = new PDO($dsn, DB_USER, DB_PASS, [
